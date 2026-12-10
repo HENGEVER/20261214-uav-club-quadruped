@@ -1,0 +1,25 @@
+# catkin
+build/
+devel/
+install/
+logs/
+.catkin_workspace
+
+# SimEnv 运行产物（含裁判真值，绝不提交）
+results/
+generated_building/
+
+# Python
+__pycache__/
+*.pyc
+
+# 编辑器和系统
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 大文件
+*.bag
+*.pcd
