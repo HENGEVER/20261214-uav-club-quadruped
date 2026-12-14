@@ -16,11 +16,13 @@
 | [docs/04-里程碑与分工.md](docs/04-里程碑与分工.md) | 阶段目标、人员分工、第一批任务 |
 | [docs/05-方案与ROS原理.md](docs/05-方案与ROS原理.md) | 一页纸方案，以及每个模块用到的 ROS 原理（推荐先读这篇） |
 | [docs/06-环境配置.md](docs/06-环境配置.md) | 在 Ubuntu 20.04 上编译、启动 SimEnv 的步骤和常见报错 |
+| [docs/07-AI环境配置手册.md](docs/07-AI环境配置手册.md) | 交给 AI 代理（Claude Code、Codex）一键配置并自验证的操作手册 |
 
 ## 环境
 
 - Ubuntu 20.04 + ROS1 Noetic + Gazebo Classic 11
 - 官方仿真环境：<https://gitee.com/guoyulun/SimEnv>（不放进本仓库，单独克隆，配置步骤见 [06-环境配置](docs/06-环境配置.md)）
+- 一键配置：`bash tools/setup_simenv.sh`，自动验证：`bash tools/verify_simenv.sh`（对 SimEnv 的补丁在 `tools/simenv_patches/`）
 - 我们自己的 catkin 包以后放在本仓库，按项目分目录
 
 ## 协作约定
@@ -31,6 +33,7 @@
 
 ## 记录
 
+- 12月14日：环境首次跑通；补充踩坑记录（liblcm、雷达插件启动段错误等），新增一键配置/验证脚本和 AI 环境配置手册。
 - 12月14日：新增环境配置文档，补充实时因子低的排查步骤。
 - 12月10日：新增方案与 ROS 原理文档。
 - 12月10日：建仓库，完成赛题解读和初步方案；读 SimEnv 源码，核实楼栋结构、点云接口、步态控制器。
