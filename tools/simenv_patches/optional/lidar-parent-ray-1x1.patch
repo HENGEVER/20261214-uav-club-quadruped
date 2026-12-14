@@ -1,0 +1,20 @@
+diff --git a/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro b/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro
+index ba5054a..b6981a7 100644
+--- a/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro
++++ b/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro
+@@ -302,13 +302,13 @@
+                 <ray>
+                     <scan>
+                         <horizontal>
+-                            <samples>100</samples>
++                            <samples>1</samples>
+                             <resolution>1</resolution>
+                             <min_angle>${0}</min_angle>
+                             <max_angle>${2*M_PI}</max_angle>
+                         </horizontal>
+                         <vertical>
+-                            <samples>360</samples>
++                            <samples>1</samples>
+                             <resolution>1</resolution>
+                             <min_angle>${-5.22/180*M_PI}</min_angle>
+                             <max_angle>${57.22/180*M_PI}</max_angle>

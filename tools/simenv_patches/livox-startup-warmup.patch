@@ -1,0 +1,30 @@
+diff --git a/src/Mid360_imu_sim/include/livox_laser_simulation/livox_points_plugin.h b/src/Mid360_imu_sim/include/livox_laser_simulation/livox_points_plugin.h
+index 566dd0c..0c568cf 100644
+--- a/src/Mid360_imu_sim/include/livox_laser_simulation/livox_points_plugin.h
++++ b/src/Mid360_imu_sim/include/livox_laser_simulation/livox_points_plugin.h
+@@ -81,6 +81,7 @@ class LivoxPointsPlugin : public RayPlugin {
+     void SendRosTf(const ignition::math::Pose3d& pose, const std::string& father_frame, const std::string& child_frame);
+ 
+     boost::shared_ptr<physics::LivoxOdeMultiRayShape> rayShape;
++    double scanStartSimTime = -1.0;  // 启动保护：开始扫描的仿真时间
+     gazebo::physics::CollisionPtr laserCollision;
+     physics::EntityPtr parentEntity;
+     transport::PublisherPtr scanPub;
+diff --git a/src/Mid360_imu_sim/src/livox_points_plugin.cpp b/src/Mid360_imu_sim/src/livox_points_plugin.cpp
+index f8a8ee0..d7924e8 100644
+--- a/src/Mid360_imu_sim/src/livox_points_plugin.cpp
++++ b/src/Mid360_imu_sim/src/livox_points_plugin.cpp
+@@ -127,6 +127,13 @@ void LivoxPointsPlugin::Load(gazebo::sensors::SensorPtr _parent, sdf::ElementPtr
+ }
+ 
+ void LivoxPointsPlugin::OnNewLaserScans() {
++    // 启动保护：机器人刚生成、SetModelConfiguration 设置关节时，其他线程会在不持物理锁的情况下
++    // 修改机器人碰撞体；此时做 24000 线求交会在 ODE 里对空 body 解引用而段错误。
++    // 插件加载后先等 kScanWarmupSec 秒仿真时间再开始扫描（SimEnv 文档本就说明前十几秒无点云）。
++    static constexpr double kScanWarmupSec = 5.0;
++    const double now = world->SimTime().Double();
++    if (scanStartSimTime < 0.0) scanStartSimTime = now + kScanWarmupSec;
++    if (now < scanStartSimTime) return;
+     if (rayShape) {
+         std::vector<std::pair<int, AviaRotateInfo>> points_pair;
+         InitializeRays(points_pair, rayShape);
