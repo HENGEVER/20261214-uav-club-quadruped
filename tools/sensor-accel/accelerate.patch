@@ -1,0 +1,116 @@
+--- a/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro
++++ b/src/unitree_guide/unitree_ros/robots/a1_description/xacro/gazebo.xacro
+@@ -302,13 +302,13 @@
+                 <ray>
+                     <scan>
+                         <horizontal>
+-                            <samples>100</samples>
++                            <samples>$(optenv SIM_TRIGGER_H 100)</samples>
+                             <resolution>1</resolution>
+                             <min_angle>${0}</min_angle>
+                             <max_angle>${2*M_PI}</max_angle>
+                         </horizontal>
+                         <vertical>
+-                            <samples>360</samples>
++                            <samples>$(optenv SIM_TRIGGER_V 360)</samples>
+                             <resolution>1</resolution>
+                             <min_angle>${-5.22/180*M_PI}</min_angle>
+                             <max_angle>${57.22/180*M_PI}</max_angle>
+@@ -325,7 +325,7 @@
+                         <stddev>0.005</stddev>
+                     </noise>
+                 </ray>
+-                <plugin name="gazebo_ros_laser_controller" filename="liblivox_laser_simulation.so">
++                <plugin name="gazebo_ros_laser_controller" filename="$(optenv DG_LIVOX_PLUGIN liblivox_laser_simulation.so)">
+                     <ray>
+                         <scan>
+                             <horizontal>
+--- a/src/unitree_guide/unitree_guide/unitree_guide/scripts/pointcloud2livox.py
++++ b/src/unitree_guide/unitree_guide/unitree_guide/scripts/pointcloud2livox.py
+@@ -7,6 +7,7 @@
+ @Date: 2025-10-22 → 2025-11-22
+ """
+ 
++import os
+ import tf
+ import rospy
+ import struct
+@@ -19,6 +20,7 @@
+ from nav_msgs.msg import Odometry
+ 
+ 
++fast_mode = os.getenv('DG_FAST') == '1'
+ ODOM_FRAME = "odom"
+ LOCAL_SENSOR_FRAME = "laser_livox"
+ ODOM_TOPIC = "/Odometry_gazebo"
+@@ -181,10 +183,30 @@
+         odom_now = latest_odom
+         stamp = mmw_cloud_msg.header.stamp
+ 
++    if fast_mode and not (pub_laser_livox.get_num_connections() or pub_laser_cloud.get_num_connections()):
++        return
+     # Step 1: 提取原始点云 (更快的方式)
+     x = np.fromiter((p.x for p in mmw_cloud_msg.points), dtype=np.float32)
+     y = np.fromiter((p.y for p in mmw_cloud_msg.points), dtype=np.float32)
+     z = np.fromiter((p.z for p in mmw_cloud_msg.points), dtype=np.float32)
++    if fast_mode and not use_ground_truth_odom:
++        # Zero mounting rotation. Preserve the upstream float32 filters and XYZ layout.
++        if not x.size:
++            return
++        xyz = np.column_stack((x,y,z))
++        angles = np.rad2deg(np.arctan2(z,np.linalg.norm(xyz[:,:2],axis=1)))
++        pts = xyz[(angles>=min_angle) & (angles<=max_angle)]
++        pts = pts[np.linalg.norm(pts,axis=1)>=laser_blind]
++        if pub_laser_livox.get_num_connections():
++            publish_custom_livox(stamp,pts.tolist())
++        if pub_laser_cloud.get_num_connections():
++            header=rospy.Header(stamp=stamp,frame_id=LOCAL_SENSOR_FRAME)
++            out=pc2.create_cloud_xyz32(header,[])
++            out.width=len(pts)
++            out.row_step=out.width*out.point_step
++            out.data=pts.astype('<f4',copy=False).tobytes()
++            pub_laser_cloud.publish(out)
++        return
+     raw_points = np.column_stack((x, y, z)).tolist()
+ 
+     if not raw_points:
+@@ -210,8 +232,10 @@
+     filtered_points = points_np[distances >= laser_blind].tolist()
+ 
+     # Step 3.5 转为 CustomMsg 并发布
+-    with m_buf:
++    if not fast_mode or pub_laser_livox.get_num_connections():
+         publish_custom_livox(stamp, filtered_points)
++    if fast_mode and not pub_laser_cloud.get_num_connections():
++        return
+ 
+     # Step 4: 可选地使用 Gazebo 真值里程计变换到 odom。正式比赛应关闭该选项。
+     if use_ground_truth_odom:
+@@ -254,7 +278,7 @@
+     rospy.loginfo(f"Use ground-truth odom for /livox/Pointcloud2: {use_ground_truth_odom}")
+ 
+     # 订阅原始点云；真值里程计仅在显式开启时订阅。
+-    rospy.Subscriber('/scan', PointCloud, mmw_handler, queue_size=10)
++    rospy.Subscriber('/scan', PointCloud, mmw_handler, queue_size=(1 if fast_mode else 10), buff_size=(2097152 if fast_mode else 65536))
+     if use_ground_truth_odom:
+         rospy.Subscriber(ODOM_TOPIC, Odometry, odom_callback, queue_size=10)
+ 
+--- a/auto.sh
++++ b/auto.sh
+@@ -241,14 +241,14 @@
+     echo "Use keyboard input in this terminal: 2 = stand, 4 = RL keyboard walk, 6 = RL /cmd_vel mode, 8 = reset."
+     echo "In RL keyboard walk mode: W/S = forward/back, A/D = left/right, J/L = turn, Space = stop."
+     schedule_unpause_physics
+-    "$WORKSPACE_DIR/devel/lib/unitree_guide/junior_ctrl" || true
++    "${DG_CONTROLLER:-$WORKSPACE_DIR/devel/lib/unitree_guide/junior_ctrl}" || true
+     echo "junior_ctrl exited; keeping Gazebo running for inspection. Press Ctrl-C to stop this script."
+     wait "$LAUNCH_PID"
+     exit 0
+   else
+     echo "Starting junior_ctrl controller in the background. Keyboard state switching may not be available."
+     echo "UNITREE_CTRL_DT=$UNITREE_CTRL_DT seconds."
+-    "$WORKSPACE_DIR/devel/lib/unitree_guide/junior_ctrl" \
++    "${DG_CONTROLLER:-$WORKSPACE_DIR/devel/lib/unitree_guide/junior_ctrl}" \
+       > "$WORKSPACE_DIR/logs/junior_ctrl.log" 2>&1 &
+     echo $! > "$WORKSPACE_DIR/logs/junior_ctrl.pid"
+     schedule_unpause_physics
